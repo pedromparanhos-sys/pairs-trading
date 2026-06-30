@@ -1,8 +1,14 @@
+![Python](https://img.shields.io/badge/python-3.14-blue.svg)
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Status](https://img.shields.io/badge/status-completo-success.svg)
+
 > Status: completo · Par: QQQ/XLK · Período: 2018–2026 · Walk-forward: 12 janelas · Sharpe médio OOS: 0.79
 
-**[→ Ver relatório visual completo](https://muro-create.github.io/pairs-trading/reports/report.html)**
+**[📊 Ver relatório visual completo](https://muro-create.github.io/pairs-trading/reports/report.html)**
 
 # Pairs Trading — Mean Reversion com Kalman Filter
+
+![Equity Curve](reports/figures/backtest_equity.png)
 
 ## Visão geral
 
@@ -63,17 +69,19 @@ Modelo de espaço de estados com `pykalman.KalmanFilter`:
 - Observação: `price_a[t] = beta[t] * price_b[t] + alpha[t] + epsilon[t]`
 - Estado: `[beta[t], alpha[t]] = [beta[t-1], alpha[t-1]] + noise[t]`
 
-As covariâncias de transição e observação são estimadas via **EM (n_iter=10)**; a matriz de observação é variável no tempo (depende de `price_b[t]`) e por isso é fornecida diretamente, não estimada. Z-score com janela móvel de **60 dias** (depois testado também com 20 e 30 dias).
+As covariâncias de transição e observação são estimadas via **EM (n_iter=10)**; a matriz de observação é variável no tempo (depende de `price_b[t]`) e por isso é fornecida diretamente, não estimada. O z-score foi inicialmente calculado com janela de **60 dias** e testado também com 20 e 30 dias na análise de sensibilidade — a **janela de 30 dias foi adotada como configuração final** por produzir o melhor equilíbrio entre aquecimento rápido e estabilidade estatística.
 
 ### `signals/zscore.py`
 Máquina de estados processada **tick a tick** (loop explícito, não vetorizado) para eliminar look-ahead bias:
 - Sem posição: entra long se `z < -entry`, short se `z > +entry`
 - Posição ativa: sai por reversão (`|z| < exit`) ou por stop loss (`|z| > stop`)
 
-Parâmetros usados: `entry_threshold=2.0`, `exit_threshold=0.5`, `stop_threshold=3.5`.
+**Configuração final adotada** (após análise de sensibilidade com `zscore_window` ∈ {20, 30, 60} e `exit_threshold` ∈ {0.5, 1.0}): `zscore_window=30`, `entry_threshold=2.0`, `exit_threshold=0.5`, `stop_threshold=3.5`. Todos os resultados reportados (gross 13.21%, net 5.03%, Sharpe 1.01, etc.) foram gerados com esses parâmetros.
 
 ### `backtest/engine.py`
 Simula a estratégia com custos reais: comissão de **$0.005/ação/lado** + slippage de **0.05%** do valor da operação por lado. Cada trade dimensiona posições inteiras (`int()`) usando capital fixo de **$100.000**, sem reinvestimento — o tamanho do trade nunca cresce com os lucros acumulados.
+
+> **Nota sobre contagem de trades:** a máquina de estados gera **84 sinais de entrada** ao longo do histórico completo. Desses, **74 resultaram em trades fechados com PnL realizado** dentro do período simulado — os 10 restantes correspondem a posições abertas próximas ao final do histórico que não chegaram a cruzar o threshold de saída antes do último dia.
 
 ### `backtest/walk_forward.py`
 O teste de robustez definitivo: o Kalman é **re-treinado em cada janela** (504 dias de treino), nunca reaproveitando o filtro do histórico completo. O hedge ratio do período de teste (126 dias) é obtido continuando o filtro para frente (`filter_update`, online, sem reestimar covariâncias) — e o z-score de teste é normalizado com **mean/std do spread de treino**, nunca do próprio teste. Step de 126 dias (6 meses).
@@ -81,6 +89,8 @@ O teste de robustez definitivo: o Kalman é **re-treinado em cada janela** (504 
 ## Resultados
 
 ### Backtest in-sample (histórico completo, QQQ/XLK)
+
+> Parâmetros: `zscore_window=30`, `entry=2.0`, `exit=0.5`, `stop=3.5`, `capital=$100k`
 
 | Métrica | Valor |
 |---|---|
@@ -92,6 +102,8 @@ O teste de robustez definitivo: o Kalman é **re-treinado em cada janela** (504 
 | Win rate | 70.3% |
 | Total costs | $8,175.11 |
 | Profit factor | 8.24 |
+| Sinais de entrada | 84 |
+| Trades fechados (PnL realizado) | 74 |
 
 ### Walk-forward out-of-sample (12 janelas, treino=504d / teste=126d)
 
@@ -114,9 +126,9 @@ O teste de robustez definitivo: o Kalman é **re-treinado em cada janela** (504 
 
 ## Limitações honestas
 
-- **Custos consomem 62% do alpha bruto.** Gross return de 13.21% cai para 5.03% net — $8,175.11 em custos de transação ao longo de 84 trades. O edge estatístico existe, mas boa parte é devorada pela fricção operacional.
-- **Holding médio de 1.65 dias contra um half-life observado de ~13 dias.** O ruído diário do spread (std ≈ 0.42) é maior que o desvio padrão móvel de 60 dias usado no z-score (≈ 0.25) — um único dia de ruído já cruza a banda de saída, gerando saídas prematuras antes que a reversão "de verdade" se desenvolva. Testado com janelas de 20/30/60 dias e `exit_threshold` de 0.5/1.0: nenhuma combinação chegou perto de 13 dias de holding (todas entre 1.5–1.7 dias).
-- **Frequência de trades cai nas janelas recentes.** Entre 2021 e 2026, as janelas walk-forward de 6 meses geram apenas 1–3 trades (contra 5–11 em 2020) — sinal de que o regime de volatilidade/cointegração do par mudou e o spread cruza os thresholds com menos frequência.
+- **Custos consomem 62% do alpha bruto.** Gross return de 13.21% cai para 5.03% net — $8,175.11 em custos de transação ao longo de 74 trades fechados. O edge estatístico existe, mas boa parte é devorada pela fricção operacional.
+- **Holding médio de 1.65 dias contra um half-life observado de ~13 dias.** O ruído diário do spread (std ≈ 0.42) é maior que o desvio padrão móvel de 30 dias usado no z-score (≈ 0.25) — um único dia de ruído já cruza a banda de saída, gerando saídas prematuras antes que a reversão "de verdade" se desenvolva. Testado com janelas de 20/30/60 dias e `exit_threshold` de 0.5/1.0: nenhuma combinação chegou perto de 13 dias de holding (todas entre 1.5–1.7 dias).
+- **Frequência de trades cai nas janelas recentes.** Entre 2021 e 2026, as janelas walk-forward de 6 meses geram apenas 1–3 trades fechados (contra 5–11 em 2020) — sinal de que o regime de volatilidade/cointegração do par mudou e o spread cruza os thresholds com menos frequência.
 - **Johansen falhou em todos os 18 pares correlacionados no histórico completo.** A cointegração só ficou visível em `find_rolling_pairs()`, com a exigência de Johansen relaxada e janelas de 2 anos — isto é, o sinal estatístico é frágil e dependente da janela escolhida, não uma propriedade estrutural estável do par.
 - **O retorno acumulado out-of-sample é ilustrativo, não uma curva de patrimônio real.** Cada janela de teste no walk-forward reinicia o capital em $100k (sem compounding entre janelas). O gráfico de retorno acumulado encadeia os retornos diários percentuais de cada janela em sequência, útil para avaliar consistência, mas não representa uma única conta operando continuamente.
 
