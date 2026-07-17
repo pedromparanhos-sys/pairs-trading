@@ -16,6 +16,8 @@ Sistema de pairs trading estatístico que identifica, calibra e testa uma estrat
 
 ## Motivação
 
+> Derivações completas: [MATH.md](MATH.md) — cointegração, Ornstein-Uhlenbeck, Kalman Filter e z-score.
+
 Pairs trading aposta na reversão à média de um spread entre dois ativos correlacionados/cointegrados. A escolha técnica central deste projeto é **Kalman Filter em vez de OLS estático** para o hedge ratio:
 
 - OLS calcula um único coeficiente para todo o período. Em uma janela de 8 anos, isso é insustentável: o hedge ratio observado entre QQQ e XLK variou de **3.8 a 4.5** entre janelas de 2 anos.
