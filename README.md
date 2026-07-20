@@ -16,6 +16,8 @@ Sistema de pairs trading estatístico que identifica, calibra e testa uma estrat
 
 ## Motivação
 
+> Este projeto é parte de um portfólio de pesquisa quantitativa. Veja também [orderbook-signal](https://github.com/pedromparanhos-sys/orderbook-signal) — sinal preditivo de microestrutura em L2 order book de BTC/USDT.
+
 > Derivações completas: [MATH.md](MATH.md) — cointegração, Ornstein-Uhlenbeck, Kalman Filter e z-score.
 
 Pairs trading aposta na reversão à média de um spread entre dois ativos correlacionados/cointegrados. A escolha técnica central deste projeto é **Kalman Filter em vez de OLS estático** para o hedge ratio:
