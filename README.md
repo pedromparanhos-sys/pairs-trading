@@ -4,7 +4,7 @@
 
 > Status: completo · Par: QQQ/XLK · Período: 2018–2026 · Walk-forward: 12 janelas · Sharpe médio OOS: 0.79
 
-**[📊 Ver relatório visual completo](https://silly-tarsier-8e4d7a.netlify.app/report.html)**
+**[📊 Ver relatório visual completo](https://pedromparanhos-sys.github.io/pairs-trading/reports/report.html)**
 
 # Pairs Trading — Mean Reversion com Kalman Filter
 
